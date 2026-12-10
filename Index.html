@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #faf7f2; --card: #fff; --ink: #2b2622; --muted: #8a8079; --line: #ece5dc;
+    --accent: #d9622b; --accent-ink: #fff; --accent-soft: #fbe9df; --danger: #c0392b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif; line-height: 1.6; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: rgba(250,247,242,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.15rem; margin: 0; cursor: pointer; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  input, textarea, select { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 14px 0 4px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); } .small { font-size: .85rem; }
+  .row { display: flex; gap: 8px; } .row > input { flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .pad { padding: 16px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; } .toolbar select { width: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { font-size: .8rem; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .tile { overflow: hidden; cursor: pointer; transition: transform .1s; }
+  .tile:hover { transform: translateY(-2px); }
+  .thumb { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: var(--accent-soft); display: block; }
+  .noimg { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+  .tile .body { padding: 10px 12px; }
+  .tile h3 { font-size: .95rem; margin: 0 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .badge { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .msg { margin: 10px 0 0; font-size: .9rem; } .msg.err { color: var(--danger); }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  /* 詳細 */
+  .hero { width: 100%; max-height: 380px; object-fit: cover; border-radius: var(--radius); display: block; }
+  .video { position: relative; aspect-ratio: 16/9; border-radius: var(--radius); overflow: hidden; background: #000; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .detail h2 { margin: 16px 0 6px; font-size: 1.4rem; }
+  .meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: .9rem; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 680px) { .cols { grid-template-columns: 1fr; } }
+  .cols h4 { margin: 0 0 8px; }
+  .ings { list-style: none; margin: 0; padding: 0; }
+  .ings li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .ings label { display: flex; gap: 8px; align-items: baseline; margin: 0; color: var(--ink); font-size: 1rem; cursor: pointer; }
+  .ings input { width: auto; }
+  .ings input:checked + span { text-decoration: line-through; color: var(--muted); }
+  .steps { margin: 0; padding-left: 1.4em; } .steps li { margin-bottom: 10px; }
+  .steps li.sec { list-style: none; margin-left: -1.4em; font-weight: 600; }
+  .memo { white-space: pre-wrap; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 18px; border-radius: 999px; font-size: .9rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .92; }
+  #loading { position: fixed; inset: 0; background: rgba(250,247,242,.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .spinner { width: 36px; height: 36px; border: 4px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1 onclick="showList()">🍳 レシピ帳</h1>
+  <button class="primary" onclick="showAdd()">＋ 追加</button>
+</header>
+
+<main>
+  <!-- 一覧 -->
+  <section id="view-list">
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="料理名・材料・タグで検索" oninput="renderList()">
+      <select id="src" onchange="renderList()"><option value="">すべて</option></select>
+    </div>
+    <div id="tags" class="chips"></div>
+    <div id="grid" class="grid"></div>
+    <p id="empty" class="muted hidden">まだレシピがありません。「＋ 追加」からURLを貼り付けてみましょう。</p>
+    <p class="small muted" style="margin-top:28px">データの保存先：<a id="sheetLink" href="#" target="_blank">Googleドライブのスプレッドシート</a></p>
+  </section>
+
+  <!-- 追加（URL読み取り） -->
+  <section id="view-add" class="hidden">
+    <div class="card pad">
+      <label for="url" style="margin-top:0">レシピのURL（クックパッド・クラシル・YouTube など）</label>
+      <div class="row">
+        <input id="url" type="url" placeholder="https://..." onkeydown="if(event.key==='Enter')doExtract()">
+        <button class="primary" id="fetchBtn" onclick="doExtract()">読み取る</button>
+      </div>
+      <p id="extractMsg" class="msg"></p>
+      <p class="small muted">URLがない場合は <a href="#" onclick="openEditor({});return false">手入力で登録</a></p>
+    </div>
+  </section>
+
+  <!-- 編集フォーム -->
+  <section id="view-edit" class="hidden">
+    <div class="card pad">
+      <p id="editNote" class="msg" style="margin-top:0"></p>
+      <label for="f-title" style="margin-top:0">料理名</label>
+      <input id="f-title">
+      <div class="row">
+        <div style="flex:1"><label for="f-servings">分量</label><input id="f-servings" placeholder="2人分"></div>
+        <div style="flex:1"><label for="f-time">調理時間</label><input id="f-time" placeholder="20分"></div>
+      </div>
+      <label for="f-ingredients">材料（1行に1つ）</label>
+      <textarea id="f-ingredients" rows="8" placeholder="豚こま肉 200g&#10;玉ねぎ 1/2個"></textarea>
+      <label for="f-steps">作り方（1行に1手順）</label>
+      <textarea id="f-steps" rows="8"></textarea>
+      <label for="f-tags">タグ（カンマ区切り）</label>
+      <input id="f-tags" placeholder="主菜, 豚肉, 時短">
+      <label for="f-memo">メモ</label>
+      <textarea id="f-memo" rows="3" placeholder="作ってみた感想、アレンジなど"></textarea>
+      <label for="f-url">元のURL</label>
+      <input id="f-url" type="url">
+      <label for="f-image">画像URL</label>
+      <input id="f-image" type="url">
+      <div class="actions">
+        <button onclick="cancelEdit()">キャンセル</button>
+        <button class="primary" id="saveBtn" onclick="doSave()">保存</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 詳細 -->
+  <section id="view-detail" class="hidden"><div id="detail" class="detail"></div></section>
+</main>
+
+<input type="hidden" id="sharedUrl" value="<?= sharedUrl ?>">
+<div id="toast"></div>
+<div id="loading" class="hidden"><div class="spinner"></div></div>
+
+<script>
+  let recipes = [];
+  let editing = null;   // 編集中のレシピ（新規なら id なし）
+  let current = null;   // 詳細表示中のレシピ
+  let activeTag = '';
+
+  // ---------- 共通 ----------
+  function call(fn, ...args) {
+    return new Promise((resolve, reject) =>
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args));
+  }
+  const $ = id => document.getElementById(id);
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+  function loading(on) { $('loading').classList.toggle('hidden', !on); }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function show(view) {
+    ['list', 'add', 'edit', 'detail'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
+    window.scrollTo(0, 0);
+  }
+  function tagsOf(r) { return String(r.tags || '').split(/[,、]/).map(s => s.trim()).filter(Boolean); }
+
+  // ---------- 一覧 ----------
+  async function load() {
+    loading(true);
+    try {
+      recipes = await call('listRecipes');
+      renderFilters(); renderList();
+    } catch (e) { toast('読み込みに失敗しました: ' + e.message); }
+    finally { loading(false); }
+  }
+
+  function renderFilters() {
+    const srcs = [...new Set(recipes.map(r => r.source).filter(Boolean))];
+    const sel = $('src'), cur = sel.value;
+    sel.innerHTML = '<option value="">すべて</option>' + srcs.map(s => `<option>${esc(s)}</option>`).join('');
+    sel.value = srcs.includes(cur) ? cur : '';
+    const counts = {};
+    recipes.forEach(r => tagsOf(r).forEach(t => counts[t] = (counts[t] || 0) + 1));
+    const tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 30);
+    if (!tags.includes(activeTag)) activeTag = '';
+    $('tags').innerHTML = tags.map(t =>
+      `<span class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)}</span>`).join('');
+  }
+  $('tags').addEventListener('click', e => {
+    const t = e.target.dataset && e.target.dataset.tag;
+    if (t == null) return;
+    activeTag = activeTag === t ? '' : t;
+    renderFilters(); renderList();
+  });
+
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const src = $('src').value;
+    const list = recipes.filter(r => {
+      if (src && r.source !== src) return false;
+      if (activeTag && !tagsOf(r).includes(activeTag)) return false;
+      if (!q) return true;
+      return [r.title, r.tags, r.memo, ...(r.ingredients || [])].join(' ').toLowerCase().includes(q);
+    });
+    $('empty').classList.toggle('hidden', recipes.length > 0);
+    $('grid').innerHTML = list.map(r => `
+      <div class="card tile" data-id="${esc(r.id)}">
+        ${safeUrl(r.image)
+          ? `<img class="thumb" src="${esc(r.image)}" loading="lazy" referrerpolicy="no-referrer" alt="">`
+          : `<div class="thumb noimg">🍽️</div>`}
+        <div class="body">
+          <h3>${esc(r.title)}</h3>
+          ${r.source ? `<span class="badge">${esc(r.source)}</span>` : ''}
+          ${r.time ? `<span class="small muted"> ⏱ ${esc(r.time)}</span>` : ''}
+        </div>
+      </div>`).join('');
+  }
+  $('grid').addEventListener('click', e => {
+    const tile = e.target.closest('.tile');
+    if (tile) showDetail(tile.dataset.id);
+  });
+
+  function showList() { current = null; show('list'); }
+
+  // ---------- 追加 ----------
+  function showAdd(url) {
+    $('url').value = url || '';
+    $('extractMsg').textContent = ''; $('extractMsg').className = 'msg';
+    show('add');
+    if (!url) setTimeout(() => $('url').focus(), 50);
+  }
+
+  async function doExtract() {
+    const url = $('url').value.trim();
+    if (!url) return;
+    $('fetchBtn').disabled = true; loading(true);
+    $('extractMsg').className = 'msg'; $('extractMsg').textContent = '読み取り中…';
+    try {
+      const data = await call('extractRecipe', url);
+      const dup = recipes.find(r => r.url === data.url);
+      let note = data.found
+        ? '✅ 読み取りました。内容を確認して保存してください。'
+        : '⚠️ 材料・作り方を自動で見つけられませんでした。手で入力して保存できます。';
+      if (dup) note += `（※このURLは「${dup.title}」として保存済みです）`;
+      openEditor(data, note);
+    } catch (e) {
+      $('extractMsg').className = 'msg err';
+      $('extractMsg').textContent = '読み取りに失敗しました：' + e.message;
+    } finally { $('fetchBtn').disabled = false; loading(false); }
+  }
+
+  // ---------- 編集 ----------
+  function openEditor(r, note) {
+    editing = Object.assign({}, r);
+    $('editNote').textContent = note || (r.id ? '' : '');
+    $('f-title').value = r.title || '';
+    $('f-servings').value = r.servings || '';
+    $('f-time').value = r.time || '';
+    $('f-ingredients').value = (r.ingredients || []).join('\n');
+    $('f-steps').value = (r.steps || []).map(s => String(s).replace(/\n/g, ' ')).join('\n');
+    $('f-tags').value = r.tags || '';
+    $('f-memo').value = r.memo || '';
+    $('f-url').value = r.url || '';
+    $('f-image').value = r.image || '';
+    show('edit');
+  }
+
+  function cancelEdit() {
+    if (editing && editing.id) showDetail(editing.id); else showList();
+    editing = null;
+  }
+
+  async function doSave() {
+    const lines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+    const r = Object.assign({}, editing, {
+      title: $('f-title').value.trim(),
+      servings: $('f-servings').value.trim(),
+      time: $('f-time').value.trim(),
+      ingredients: lines('f-ingredients'),
+      steps: lines('f-steps'),
+      tags: $('f-tags').value.trim(),
+      memo: $('f-memo').value.trim(),
+      url: $('f-url').value.trim(),
+      image: $('f-image').value.trim(),
+    });
+    delete r.found;
+    if (!r.title) { toast('料理名を入力してください'); return; }
+    $('saveBtn').disabled = true; loading(true);
+    try {
+      const saved = await call('saveRecipe', r);
+      const i = recipes.findIndex(x => x.id === saved.id);
+      if (i >= 0) recipes[i] = saved; else recipes.unshift(saved);
+      editing = null;
+      renderFilters(); renderList();
+      toast('保存しました');
+      showDetail(saved.id);
+    } catch (e) { toast('保存に失敗しました: ' + e.message); }
+    finally { $('saveBtn').disabled = false; loading(false); }
+  }
+
+  // ---------- 詳細 ----------
+  function showDetail(id) {
+    const r = recipes.find(x => x.id === id);
+    if (!r) return showList();
+    current = r;
+    const media = r.videoId
+      ? `<div class="video"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(r.videoId)}" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`
+      : (safeUrl(r.image) ? `<img class="hero" src="${esc(r.image)}" referrerpolicy="no-referrer" alt="">` : '');
+    const steps = (r.steps || []).map(s => /^【.*】$/.test(s)
+      ? `<li class="sec">${esc(s)}</li>` : `<li>${esc(s)}</li>`).join('');
+    $('detail').innerHTML = `
+      <p><a href="#" onclick="showList();return false">← 一覧に戻る</a></p>
+      ${media}
+      <h2>${esc(r.title)}</h2>
+      <div class="meta">
+        ${r.source ? `<span class="badge">${esc(r.source)}</span>` : ''}
+        ${r.servings ? `<span>🍽 ${esc(r.servings)}</span>` : ''}
+        ${r.time ? `<span>⏱ ${esc(r.time)}</span>` : ''}
+        ${tagsOf(r).map(t => `<span>#${esc(t)}</span>`).join('')}
+      </div>
+      <div class="cols">
+        <div class="card pad">
+          <h4>材料</h4>
+          ${(r.ingredients || []).length
+            ? `<ul class="ings">${r.ingredients.map(s => `<li><label><input type="checkbox"><span>${esc(s)}</span></label></li>`).join('')}</ul>`
+            : '<p class="muted small">未登録</p>'}
+        </div>
+        <div class="card pad">
+          <h4>作り方</h4>
+          ${steps ? `<ol class="steps">${steps}</ol>` : '<p class="muted small">未登録</p>'}
+        </div>
+      </div>
+      ${r.memo ? `<div class="card pad" style="margin-top:16px"><h4 style="margin:0 0 6px">メモ</h4><div class="memo">${esc(r.memo)}</div></div>` : ''}
+      <div class="actions">
+        ${safeUrl(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener"><button>元のページを開く ↗</button></a>` : ''}
+        <button onclick="openEditor(current)">編集</button>
+        <button class="danger" onclick="doDelete()">削除</button>
+      </div>`;
+    show('detail');
+  }
+
+  async function doDelete() {
+    if (!current || !confirm(`「${current.title}」を削除しますか？`)) return;
+    loading(true);
+    try {
+      await call('deleteRecipe', current.id);
+      recipes = recipes.filter(r => r.id !== current.id);
+      renderFilters(); renderList();
+      toast('削除しました'); showList();
+    } catch (e) { toast('削除に失敗しました: ' + e.message); }
+    finally { loading(false); }
+  }
+
+  // ---------- 起動 ----------
+  load().then(() => {
+    const shared = $('sharedUrl').value;
+    if (shared) { showAdd(shared); doExtract(); }
+  });
+  call('getSheetUrl').then(u => $('sheetLink').href = u).catch(() => {});
+</script>
+</body>
+</html>
